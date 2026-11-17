@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>iZZi video engine — player</title>
+<style>
+  @font-face { font-family: Inter; font-weight: 500; src: url(fonts/Inter-Medium.otf); }
+  @font-face { font-family: Inter; font-weight: 600; src: url(fonts/Inter-SemiBold.otf); }
+  @font-face { font-family: Inter; font-weight: 700; src: url(fonts/Inter-Bold.otf); }
+  @font-face { font-family: Inter; font-weight: 800; src: url(fonts/Inter-ExtraBold.otf); }
+  @font-face { font-family: Inter; font-weight: 900; src: url(fonts/Inter-Black.otf); }
+  html, body { margin: 0; background: #222; color: #eee; font: 14px system-ui; }
+  canvas#c { display: block; margin: 0 auto; }
+  body:not(.render) canvas#c { height: calc(100vh - 56px); width: auto; }
+  #ui { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; background: #111; display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+  body.render #ui { display: none; }
+  #ui input[type=range] { flex: 1; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"><button id="play">▶</button><input id="seek" type="range" min="0" max="1" step="0.001" value="0"><span id="time">0.00</span></div>
+<script type="module">
+  // Сцена: export meta, script, sfx(T), setup(T) → { duration, draw(g, t) }. Всё рисуется от t.
+  import { timeline } from './engine/voice.js';
+  const q = new URLSearchParams(location.search);
+  const name = q.get('scene') || 'engine-test';
+  if (q.get('render')) document.body.classList.add('render');
+  const scene = await import(`./scenes/${name}.js`);
+  await Promise.all([500, 600, 700, 800, 900].map(w => document.fonts.load(`${w} 40px Inter`, 'Аб Ab')));
+  const { w, h } = scene.meta;
+  const tl = await fetch(`out/${name}/timeline.json`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const T = timeline(tl, scene.fallback || {});
+  const c = document.getElementById('c'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const inst = await scene.setup(T);
+  window.meta = { ...scene.meta, duration: inst.duration ?? T.duration, markersT: T.markers, storyboard: inst.storyboard || null };
+  // Размытие движения (необязательно): meta.mblur = N или ?mblur=N — кадр усредняется из N подкадров
+  // в пределах половины интервала кадра (затвор 180°). Быстрые движения выглядят плавнее; рендер в N раз дольше.
+  const MB = Math.max(1, Math.min(8, +(q.get('mblur') ?? scene.meta.mblur ?? 1) || 1));
+  const sub = MB > 1 ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : null;
+  const sg = sub ? sub.getContext('2d') : null;
+  const paint = (cx, t) => {
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+    cx.clearRect(0, 0, w, h);
+    inst.draw(cx, t);
+  };
+  window.renderFrame = t => {
+    if (MB <= 1) return paint(g, t);
+    const fps = scene.meta.fps || 30;
+    for (let i = 0; i < MB; i++) {
+      paint(sg, Math.max(0, t + ((i + 0.5) / MB - 0.5) * 0.5 / fps));
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1 / (i + 1); g.drawImage(sub, 0, 0);
+    }
+    g.globalAlpha = 1;
+  };
+  window.sfxEvents = scene.sfx ? scene.sfx(T) : null;
+  window.ready = true;
+  // ручное воспроизведение со звуком (если уже собран)
+  const audio = new Audio(`out/${name}/${name}.mix.wav`);
+  const seek = document.getElementById('seek'), time = document.getElementById('time'), play = document.getElementById('play');
+  seek.max = window.meta.duration; let playing = false, t0 = 0, base = 0;
+  const show = t => { window.renderFrame(t); seek.value = t; time.textContent = t.toFixed(2); };
+  seek.oninput = () => { show(+seek.value); audio.pause(); playing = false; play.textContent = '▶'; };
+  play.onclick = () => {
+    playing = !playing; play.textContent = playing ? '⏸' : '▶'; t0 = performance.now(); base = +seek.value;
+    if (playing) { audio.currentTime = base; audio.play().catch(() => {}); } else audio.pause();
+  };
+  (function loop() { if (playing) { let t = base + (performance.now() - t0) / 1000; if (t > window.meta.duration) { playing = false; play.textContent = '▶'; t = window.meta.duration; } show(t); } requestAnimationFrame(loop); })();
+  if (!q.get('render')) show(+(q.get('t') || 0));
+</script>
+</body>
+</html>

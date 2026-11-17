@@ -1,0 +1,112 @@
+{
+ "whoosh": {
+  "q": "whoosh",
+  "maxDur": 1.2,
+  "id": "99eb6767-2f94-4879-a223-3d0a3053c748",
+  "url": "https://cdn.freesound.org/previews/446/446010_7079899-hq.mp3",
+  "title": "Backwards Whoosh",
+  "creator": "SlavicMagic",
+  "landing": "https://freesound.org/people/SlavicMagic/sounds/446010",
+  "license": "CC0 1.0"
+ },
+ "pop": {
+  "q": "pop",
+  "maxDur": 0.5,
+  "id": "6648e388-233f-44b7-9695-9f0b8ab3a588",
+  "url": "https://cdn.freesound.org/previews/401/401542_2331641-hq.mp3",
+  "title": "Pop Sound",
+  "creator": "ConarB13",
+  "landing": "https://freesound.org/people/ConarB13/sounds/401542",
+  "license": "CC0 1.0"
+ },
+ "spotlight": {
+  "q": "light switch",
+  "maxDur": 1.0,
+  "id": "beb6e2dc-6365-4bda-b49b-c38f4620416b",
+  "url": "https://cdn.freesound.org/previews/256/256840_4772965-hq.mp3",
+  "title": "Light Switch On 2",
+  "creator": "deleted_user_4772965",
+  "landing": "https://freesound.org/people/deleted_user_4772965/sounds/256840",
+  "license": "CC0 1.0"
+ },
+ "land": {
+  "q": "thud impact",
+  "maxDur": 0.9,
+  "id": "044a8180-54d4-4e38-834f-a918d24acc7e",
+  "url": "https://cdn.freesound.org/previews/405/405537_2723982-hq.mp3",
+  "title": "Thud 2.wav",
+  "creator": "nebulasnails",
+  "landing": "https://freesound.org/people/nebulasnails/sounds/405537",
+  "license": "CC0 1.0"
+ },
+ "blip": {
+  "q": "blip",
+  "maxDur": 0.4,
+  "id": "611d4a4d-8bed-4a69-aed9-38df90b58ce3",
+  "url": "https://cdn.freesound.org/previews/488/488227_10246195-hq.mp3",
+  "title": "happy blip",
+  "creator": "plumaudio",
+  "landing": "https://freesound.org/people/plumaudio/sounds/488227",
+  "license": "CC0 1.0"
+ },
+ "glitch": {
+  "q": "glitch",
+  "maxDur": 1.4,
+  "id": "631d365d-eb16-4474-a804-30c56ae3deb4",
+  "url": "https://cdn.freesound.org/previews/424/424375_7099958-hq.mp3",
+  "title": "glitched sound 1.wav",
+  "creator": "Elnosos",
+  "landing": "https://freesound.org/people/Elnosos/sounds/424375",
+  "license": "CC0 1.0"
+ },
+ "alarm": {
+  "q": "alarm beep",
+  "maxDur": 1.4,
+  "id": "9fe3d83e-f051-43e5-a4c3-588c6f25b236",
+  "url": "https://cdn.freesound.org/previews/167/167337_3062051-hq.mp3",
+  "title": "pup_alert.mp3",
+  "creator": "willy_ineedthatapp_com",
+  "landing": "https://freesound.org/people/willy_ineedthatapp_com/sounds/167337",
+  "license": "CC0 1.0"
+ },
+ "powerup": {
+  "q": "power up",
+  "maxDur": 1.8,
+  "id": "172e83b1-102c-4758-a725-c4ada720681f",
+  "url": "https://cdn.freesound.org/previews/478/478336_9961300-hq.mp3",
+  "title": "Bouncing Power Up 1_3",
+  "creator": "Joao_Janz",
+  "landing": "https://freesound.org/people/Joao_Janz/sounds/478336",
+  "license": "CC0 1.0"
+ },
+ "lock": {
+  "q": "lock click",
+  "maxDur": 0.6,
+  "id": "920e46ae-3487-4c02-b4ec-163aba30ce16",
+  "url": "https://cdn.freesound.org/previews/422/422852_6613468-hq.mp3",
+  "title": "Door_Unlocking.wav",
+  "creator": "IPaddeh",
+  "landing": "https://freesound.org/people/IPaddeh/sounds/422852",
+  "license": "CC0 1.0"
+ },
+ "chime": {
+  "q": "chime",
+  "maxDur": 2.2,
+  "id": "adb6e260-e493-43fd-a56e-8ceb4f477fe2",
+  "url": "https://cdn.freesound.org/previews/380/380482_6512973-hq.mp3",
+  "title": "Chime Notification",
+  "creator": "Jofae",
+  "landing": "https://freesound.org/people/Jofae/sounds/380482",
+  "license": "CC0 1.0"
+ },
+ "tick": {
+  "q": "click ui",
+  "maxDur": 0.25,
+  "id": "ea9dc47e-7f07-45dd-8aa6-8c9e25609251",
+  "url": "https://cdn.freesound.org/previews/253/253168_4404552-hq.mp3",
+  "title": "SFX UI Button Click",
+  "creator": "suntemple",
+  "landing": "https://freesound.org/people/suntemple/sounds/253168",
+  "license": "CC0 1.0"
+ }
+}
