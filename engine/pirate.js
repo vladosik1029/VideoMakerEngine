@@ -9,7 +9,7 @@
 //   • рот — одна форма от линии до открытого (зубы, язык), усы и бородка двигаются вместе с ним;
 //   • кисти с большим пальцем, указательный палец (point), «класс» (thumb); руки рисуются поверх головы;
 //   • новые параметры: lookY, point, thumb, joy (смеющиеся глаза), wink; новые позы: laugh, sad, like, wow.
-import { TAU, clamp, lerp, follow, smoothstep, hash, noise } from './core.js';
+import { TAU, clamp, lerp, follow, smoothstep, hash, noise, keys } from './core.js';
 
 const OUT = '#3A2216', SKIN = '#D99C5F', SKIN2 = '#C58650', HAIR = '#6E4226', HAIR_D = '#47291a';
 const GREEN = '#2F9E5B', GREEN_D = '#1D6B3C';
@@ -23,7 +23,8 @@ const HAT = '#262229', BAND = '#D6402E', BONE = '#F1E6CF';
 //  hat — приподнять шляпу;  bob — амплитуда покачивания
 //  point 0..1 — указательный палец правой руки;  thumb 0..1 — большой палец вверх («класс»)
 //  joy 0..1 — глаза-дуги (смеётся);  wink 0..1 — подмигивание правым глазом
-const EXTRA = { lookY: 0, point: 0, thumb: 0, joy: 0, wink: 0 };
+const EXTRA = { lookY: 0, point: 0, pointL: 0, thumb: 0, joy: 0, wink: 0,
+  palmL: 0, palmR: 0, phoneR: 0, phoneAngle: -14, phoneBack: 0, armLiftR: 0, browAsym: 0 };
 export const POSES = {
   idle:   { lid: 0.45, brow: -0.25, smile: 0, open: 0, tilt: 0, lean: 0, armL: 9, armL2: 6, armR: 9, armR2: 6, wave: 0, look: 0, hat: 0, bob: 1, ...EXTRA },
   wave:   { lid: 0.12, brow: 0.25, smile: 0.9, open: 0.25, tilt: 4, lean: -1, armL: 8, armL2: 6, armR: 150, armR2: 0, wave: 24, look: 0, hat: 0.2, bob: 1.4 },
@@ -34,15 +35,68 @@ export const POSES = {
   alarm:  { lid: 0.0, brow: 1, smile: -0.6, open: 0.5, tilt: -4, lean: 2, armL: 55, armL2: 95, armR: 55, armR2: 95, wave: 0, look: 0.9, hat: 0.6, bob: 0.4 },
   angry:  { lid: 0.35, brow: -1, smile: -0.8, open: 0, tilt: 5, lean: -2, armL: 20, armL2: 40, armR: 20, armR2: 40, wave: 0, look: 0.8, hat: 0, bob: 0.5 },
   smug:   { lid: 0.55, brow: -0.3, smile: 0.8, open: 0, tilt: -5, lean: 1, armL: 35, armL2: 120, armR: 35, armR2: 120, wave: 0, look: 0, hat: 0.3, bob: 0.8 },
-  phone:  { lid: 0.5, brow: -0.1, smile: 0.1, open: 0, tilt: 6, lean: 0, armL: 9, armL2: 6, armR: 40, armR2: 100, wave: 0, look: 0.6, hat: 0, bob: 0.8 },
+  phone:  { lid: 0.32, brow: 0.1, smile: 0.22, tilt: 7, armR: 55, armR2: 87,
+    look: 0.9, lookY: 0.65, phoneR: 1, phoneAngle: -17, bob: 0.8 },
   // ── новые в v3.1 ──
   laugh:  { lid: 0.3, brow: 0.5, smile: 1, open: 0.9, tilt: -5, lean: -3, armL: 28, armL2: 100, armR: 28, armR2: 100, wave: 0, look: 0, hat: 0.5, bob: 3.2, joy: 1 },
   sad:    { lid: 0.62, brow: 0.85, smile: -0.85, open: 0, tilt: 7, lean: 3, armL: 5, armL2: 3, armR: 5, armR2: 3, wave: 0, look: -0.2, lookY: 0.9, hat: 0, bob: 0.4 },
   like:   { lid: 0.2, brow: 0.3, smile: 0.9, open: 0.15, tilt: -5, lean: -1, armL: 9, armL2: 6, armR: 62, armR2: 112, wave: 0, look: 0, hat: 0.2, bob: 1.2, thumb: 1, wink: 1 },
   wow:    { lid: 0.0, brow: 1, smile: 0.1, open: 0.75, tilt: -2, lean: 3, armL: 36, armL2: 18, armR: 36, armR2: 18, wave: 0, look: 0, hat: 1, bob: 0.5 },
+  explain: { lid: .14, brow: .32, browAsym: .18, smile: .55, tilt: -3,
+    armL: 56, armL2: 46, palmL: 1, armR: 74, armR2: 32, palmR: 1, look: .4 },
+  stop: { lid: .12, brow: -.65, browAsym: .22, smile: -.38, tilt: -5, lean: -5,
+    armL: 15, armL2: 20, armR: 84, armR2: 82, palmR: 1 },
+  listen: { lid: .14, brow: .68, browAsym: .35, smile: .12, tilt: 9, lean: 3,
+    armR: 97, armR2: 87, palmR: .9, look: .65, lookY: -.2 },
+  facepalm: { lid: .9, brow: .7, smile: -.88, tilt: -13, lean: 4,
+    armR: 151, armR2: 73, palmR: 1, lookY: .6, bob: .4 },
+  whisper: { lid: .23, brow: .48, browAsym: .56, smile: .25, open: .22, tilt: 7, lean: 6,
+    armR: 84, armR2: 132, palmR: .85, look: -.63 },
+  celebrate: { lid: .2, brow: .74, smile: 1, open: .8, joy: 1, tilt: -6,
+    armL: 156, armL2: -7, palmL: 1, armR: 127, armR2: 24, palmR: 1, hat: .7, bob: 2 },
+  salute: { lid: .16, brow: .3, smile: .64, tilt: 4,
+    armR: 153, armR2: 37, armLiftR: 20, palmR: .8, look: .08 },
+  phoneShow: { lid: .13, brow: .42, smile: .7, tilt: -4, armL: 31, armL2: 36,
+    palmL: .85, armR: 86, armR2: 53, phoneR: 1, phoneAngle: -5, look: .15 },
+  phoneCall: { lid: .32, brow: .54, browAsym: .28, smile: .3, open: .28, tilt: 10,
+    armR: 109, armR2: 62, phoneR: 1, phoneAngle: 15, phoneBack: 1, look: -.4 },
+  pointLeft: { lid: .16, brow: .28, smile: .43, tilt: -5,
+    armL: 105, armL2: -9, pointL: 1, armR: 16, armR2: 34, look: -.85, lookY: -.25 },
 };
 // talk — рот по голосу (0..1, обычно T.mouth(t)); добавляется к open
 export const pose = (name, over = {}) => ({ ...POSES.idle, ...POSES[name], ...over });
+
+// Direct the mascot with [time, pose, overrides] cues. Short accents return to
+// the base pose, while the sampled history also drives the existing inertia.
+export function piratePerformance(T, cues, accents = []) {
+  const base = keys(cues.flatMap(([t, name, over], i) => {
+    if (i === 0) return [[t, pose(name, over)]];
+    const [prevTime, prevName, prevOver] = cues[i - 1];
+    const start = Math.max(prevTime, t - 0.35);
+    return [
+      ...(start > prevTime ? [[start, pose(prevName, prevOver)]] : []),
+      [t, pose(name, over), 'softBack'],
+    ];
+  }));
+  const sample = t => {
+    const p = base.raw(t);
+    for (const [at, delta, duration = 0.52] of accents) {
+      const u = (t - at) / duration;
+      if (u < 0 || u >= 1) continue;
+      const weight = smoothstep(0, 0.32, u) * (1 - smoothstep(0.45, 1, u));
+      for (const [key, value] of Object.entries(delta)) p[key] += value * weight;
+    }
+    return p;
+  };
+  return t => {
+    const p = sample(t);
+    if (T.hasVoice) {
+      p.open = 0; // Close the jaw in gaps between words.
+      p.speech = T.speech(t);
+    }
+    return { ...p, _at: sample, _t: t };
+  };
+}
 
 const rad = d => (d * Math.PI) / 180;
 const num = v => (typeof v === 'number' && v === v ? v : 0);
@@ -56,6 +110,29 @@ function seg(g, x0, y0, x1, y1, w, col, outline = OUT) {
   g.lineCap = 'round';
   g.strokeStyle = outline; g.lineWidth = w + 9; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
   g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+}
+
+function drawHandset(g, hand, amount, angle, back) {
+  g.save();
+  g.translate(hand.hx, hand.hy);
+  g.rotate(rad(angle));
+  g.scale(amount, amount);
+  P(g, g => g.roundRect(-8, -61, 54, 83, 10), '#242036', 5);
+  g.save();
+  g.globalAlpha *= 1 - back;
+  P(g, g => g.roundRect(-2, -55, 42, 66, 6), '#C7ECFC', 0);
+  P(g, g => g.roundRect(10, -52, 17, 4, 2), '#242036', 0);
+  P(g, g => g.roundRect(6, -37, 26, 28, 6), '#4188BC', 0);
+  P(g, g => g.roundRect(11, -28, 16, 4, 2), '#F3FBFF', 0);
+  P(g, g => g.roundRect(11, -20, 11, 3, 1.5), '#F3FBFF', 0);
+  P(g, g => g.roundRect(12, 14, 14, 3, 1.5), '#F3FBFF', 0);
+  g.restore();
+  g.globalAlpha *= back;
+  P(g, g => g.roundRect(-2, -55, 42, 72, 7), '#52758F', 0);
+  P(g, g => g.roundRect(3, -50, 21, 25, 5), '#242036', 0);
+  P(g, g => g.arc(11, -43, 4, 0, TAU), '#A0D5EA', 0);
+  P(g, g => g.arc(16, -33, 4, 0, TAU), '#A0D5EA', 0);
+  g.restore();
 }
 // точка на кубической кривой Безье
 function bez(p0, p1, p2, p3, u) {
@@ -142,9 +219,9 @@ export function drawPirate(g, x, y, sc, pr, t, opt = {}) {
   g.restore();
 
   // руки: плечо → локоть → кисть. Предплечье отстаёт от плеча и перелетает (инерция), в покое слегка покачивается
-  const armGeom = (sgn, a, b, lag, wave) => {
+  const armGeom = (sgn, a, b, lag, wave, lift = 0) => {
     const idle = Math.sin(t * 1.7 + sgn * 1.3 + seed) * 1.6 * Math.min(1, p.bob);
-    const sx = sgn * 52, sy = -118;
+    const sx = sgn * 52, sy = -118 - lift;
     const r1 = rad(a + idle), ex = sx + sgn * Math.sin(r1) * 54, ey = sy + Math.cos(r1) * 54;
     const r2 = rad(a + idle + b + wave + clamp(lag * 0.32, -26, 26));
     const dx = sgn * Math.sin(r2), dy = Math.cos(r2);
@@ -157,10 +234,18 @@ export function drawPirate(g, x, y, sc, pr, t, opt = {}) {
     g.strokeStyle = GREEN_D; g.lineWidth = 3.5; g.lineCap = 'round';
     g.beginPath(); g.moveTo(cx - uy * 15, cy + ux * 15); g.lineTo(cx + uy * 15, cy - ux * 15); g.stroke();
   };
-  const forearm = (A, point, thumb) => {
+  const forearm = (A, point, thumb, palm, phone) => {
     seg(g, A.ex, A.ey, A.hx, A.hy, 24, SKIN);
+    if (phone > 0.02) drawHandset(g, A, phone, p.phoneAngle, clamp(p.phoneBack));
     // сторона большого пальца: рука вбок — вверх, рука вверх — к голове
     const nx = A.sgn * A.dy, ny = -A.sgn * A.dx;
+    if (palm > 0.02) {
+      for (const [offset, length] of [[-13, 18], [-5, 27], [4, 31], [13, 24]]) {
+        const x = A.hx + nx * offset, y = A.hy + ny * offset;
+        seg(g, x, y, x + (A.dx * length + nx * offset * .23) * palm,
+          y + (A.dy * length + ny * offset * .23) * palm, 11, SKIN);
+      }
+    }
     if (point > 0.02) seg(g, A.hx, A.hy, A.hx + A.dx * (14 + 20 * point), A.hy + A.dy * (14 + 20 * point), 11, SKIN);
     const tl = 13 + 15 * thumb, tk = thumb > 0.02 ? 1 : 0.55 + 0.45 * clamp(1 - A.dy);
     seg(g, A.hx + nx * 4, A.hy + ny * 4, A.hx + nx * tl * tk - A.dx * 3, A.hy + ny * tl * tk - A.dy * 3, 9 + thumb * 2, SKIN);
@@ -173,7 +258,7 @@ export function drawPirate(g, x, y, sc, pr, t, opt = {}) {
     }
   };
   const AL = armGeom(-1, p.armL, p.armL2, F.armL, 0);
-  const AR = armGeom(1, p.armR, p.armR2, F.armR, Math.sin(t * 11) * p.wave);
+  const AR = armGeom(1, p.armR, p.armR2, F.armR, Math.sin(t * 11) * p.wave, p.armLiftR);
   sleeve(AL); sleeve(AR);
 
   // голова
@@ -271,8 +356,9 @@ export function drawPirate(g, x, y, sc, pr, t, opt = {}) {
   eye(-40, -224, 0); eye(40, -224, clamp(p.wink));
   // брови
   const brow = (cx, sgn) => {
-    g.save(); g.translate(cx, -262 - Math.max(0, p.brow) * 11 + Math.max(0, -p.brow) * 3 + blink * 1.5);
-    g.rotate(rad(sgn * -p.brow * 18));
+    const brow = clamp(p.brow + sgn * p.browAsym, -1, 1);
+    g.save(); g.translate(cx, -262 - Math.max(0, brow) * 11 + Math.max(0, -brow) * 3 + blink * 1.5);
+    g.rotate(rad(sgn * -brow * 18));
     P(g, g => g.roundRect(-33, -9, 66, 19, 8), '#1B1210', 3); g.restore();
   };
   brow(-40, 1); brow(40, -1);
@@ -289,7 +375,8 @@ export function drawPirate(g, x, y, sc, pr, t, opt = {}) {
     g.restore();
   }
   // рот: одна форма от линии (закрыт) до открытого — без скачка; челюсть тянет бородку вниз
-  const my = -156, open = clamp(Math.max(p.open, (p.talk ?? 0) * 0.85));
+  const speech = p.speech;
+  const my = -156, open = clamp(speech?.active ? speech.open : Math.max(p.open, (p.talk ?? 0) * 0.85));
   const jaw = open * 9;
   // бородка
   g.save(); g.translate(0, jaw);
@@ -298,8 +385,9 @@ export function drawPirate(g, x, y, sc, pr, t, opt = {}) {
   for (const dx of [-9, 0, 9]) { g.beginPath(); g.moveTo(dx, -127); g.lineTo(dx * 0.8, -118); g.stroke(); }
   g.restore();
   {
-    const mw = 18 + Math.max(0, p.smile) * 3 - open * 2;
-    const sm = p.smile * 20 * (1 - open * 0.45);
+    const mouthWidth = speech?.active ? speech.width : 0;
+    const mw = 18 + Math.max(0, p.smile) * 3 - open * 2 + mouthWidth * 7;
+    const sm = p.smile * 20 * (1 - open * (speech?.active ? 0.8 : 0.45));
     const oK = smoothstep(0, 0.3, open);
     const up = my + lerp(sm, sm * 0.3 - 2, oK), lo = my + sm + open * 40;
     const mouth = g => { g.moveTo(-mw, my); g.quadraticCurveTo(0, up, mw, my); g.quadraticCurveTo(0, lo, -mw, my); g.closePath(); };
@@ -355,7 +443,7 @@ export function drawPirate(g, x, y, sc, pr, t, opt = {}) {
   g.restore(); // голова
 
   // предплечья и кисти — поверх головы (рука машет/думает перед лицом, а не прячется за ним)
-  forearm(AL, 0, 0);
-  forearm(AR, clamp(p.point), clamp(p.thumb));
+  forearm(AL, clamp(p.pointL), 0, clamp(p.palmL), 0);
+  forearm(AR, clamp(p.point), clamp(p.thumb), clamp(p.palmR), clamp(p.phoneR));
   g.restore();
 }

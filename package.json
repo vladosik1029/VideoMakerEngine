@@ -1,6 +1,6 @@
 {
-  "name": "video-maker-engine",
-  "version": "3.1.0",
+  "name": "izzi-video-engine",
+  "version": "3.0.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -8,6 +8,6 @@
     "preview": "npx --yes http-server -c-1 -p 8080 ."
   },
   "dependencies": {
-    "puppeteer": "^24.0.0"
+    "puppeteer": "^24.0.0", "three": "0.170.0"
   }
 }

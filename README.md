@@ -1,6 +1,6 @@
 # VideoMakerEngine
 
-Движок для вертикальных 2D-роликов (TikTok, YouTube Shorts, Reels): 1080×1920, 30 fps, Canvas 2D.
+Движок для вертикальных роликов (TikTok, YouTube Shorts, Reels): 1080×1920, 30 fps, Canvas 2D и Three.js.
 Сцена пишется кодом как функция от времени, рендерится кадр за кадром в headless Chrome и собирается в mp4 со звуком.
 Главный герой — параметрический маскот-пират.
 
@@ -9,7 +9,7 @@
 
 ## Установка
 
-    npm i                              # puppeteer (скачает свой Chrome)
+    npm ci                             # Puppeteer (Chrome) и Three.js
     pip install -r requirements.txt    # edge-tts, numpy
     # нужен ffmpeg в PATH
 
@@ -26,6 +26,18 @@
 
 Предпросмотр в браузере: `npm run preview`, затем `http://localhost:8080/player.html?scene=engine-test`.
 
+## Стили сцен
+
+- `classic` используется по умолчанию. Пример — `scenes/engine-test.js`.
+- `pixel` рисует декорации и маскота на сетке 72×128. Текст остаётся в полном разрешении. Пример — `scenes/pixel-pilot.js`.
+- `story` задаёт ход рассказа через `story(T, drawChapter)`. Пример — `scenes/story-pilot.js`.
+- `story-3d` добавляет объёмную сцену Three.js. Передайте параметры плеера из `setup(T, opts)` в `story3D(T, build, opts)` из `engine/story-3d.js`. Для рендера нужен WebGL 2.
+
+    node render.js pixel-pilot --no-tts --stills 0.55,2.4,4.3
+    node render.js story-pilot --no-tts --stills 2,6,9,12,16
+
+Ключ `--style` проверяет соответствие стиля свойству `meta.style`. Ключ `--draft` ограничивает ширину 720 пикселями и сохраняет результаты в `out/<сцена>/draft/<стиль>/`.
+
 ## Конвейер (render.js)
 
 1. **Озвучка** — `tools/tts.py`, бесплатный Edge TTS. На выходе `voice.wav` и `timeline.json` с таймингом каждого слова и меток `[имя]` из сценария.
@@ -36,7 +48,7 @@
 ## Устройство
 
     engine/core.js     время и плавность: ease.*, span, pulse, keys (ключевые кадры), pop, stagger, follow (инерция), noise, shake
-    engine/pirate.js   маскот: drawPirate(g, x, y, scale, pose('wave'), t, opt); 14 поз, все параметры — числа
+    engine/pirate.js   маскот: drawPirate(g, x, y, scale, pose('wave'), t, opt); 24 позы, все параметры — числа
     engine/draw.js     тексты, плашки, пузыри речи, фон, искры
     engine/hud.js      субтитры по словам, HUD-плашки, счётчик, заголовок, финальная карточка; SAFE — безопасные зоны
     engine/iso.js      изометрия: остров, дороги, дома, тоннель

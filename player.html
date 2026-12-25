@@ -27,23 +27,29 @@
   const name = q.get('scene') || 'engine-test';
   if (q.get('render')) document.body.classList.add('render');
   const scene = await import(`./scenes/${name}.js`);
+  const style = scene.meta.style ?? 'classic';
+  if (q.has('style') && q.get('style') !== style) {
+    document.body.textContent = `Сцена ${name} сделана в стиле ${style}. Выбери сцену с нужным оформлением.`;
+    throw new Error(document.body.textContent);
+  }
+  const pixel = style === 'pixel';
   await Promise.all([500, 600, 700, 800, 900].map(w => document.fonts.load(`${w} 40px Inter`, 'Аб Ab')));
-  const { w, h } = scene.meta;
+  const draft = q.get('draft')==='1', w=draft?Math.min(scene.meta.w,720):scene.meta.w, h=Math.round(scene.meta.h*w/scene.meta.w);
   const tl = await fetch(`out/${name}/timeline.json`).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const T = timeline(tl, scene.fallback || {});
   const c = document.getElementById('c'); c.width = w; c.height = h;
   const g = c.getContext('2d');
-  const inst = await scene.setup(T);
-  window.meta = { ...scene.meta, duration: inst.duration ?? T.duration, markersT: T.markers, storyboard: inst.storyboard || null };
+  const inst = await scene.setup(T,style==='story-3d'?{width:w,height:h,draft,energy:tl?.energy}:undefined);
+  window.meta = { ...scene.meta,w,h, duration: inst.duration ?? T.duration, markersT: T.markers, storyboard: inst.storyboard || null };
   // Размытие движения (необязательно): meta.mblur = N или ?mblur=N — кадр усредняется из N подкадров
   // в пределах половины интервала кадра (затвор 180°). Быстрые движения выглядят плавнее; рендер в N раз дольше.
-  const MB = Math.max(1, Math.min(8, +(q.get('mblur') ?? scene.meta.mblur ?? 1) || 1));
+  const MB = pixel ? 1 : Math.max(1, Math.min(8, +(q.get('mblur') ?? scene.meta.mblur ?? 1) || 1));
   const sub = MB > 1 ? Object.assign(document.createElement('canvas'), { width: w, height: h }) : null;
   const sg = sub ? sub.getContext('2d') : null;
   const paint = (cx, t) => {
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
     cx.clearRect(0, 0, w, h);
-    inst.draw(cx, t);
+    cx.scale(w/scene.meta.w,h/scene.meta.h); inst.draw(cx,t);
   };
   window.renderFrame = t => {
     if (MB <= 1) return paint(g, t);
@@ -58,7 +64,7 @@
   window.sfxEvents = scene.sfx ? scene.sfx(T) : null;
   window.ready = true;
   // ручное воспроизведение со звуком (если уже собран)
-  const audio = new Audio(`out/${name}/${name}.mix.wav`);
+  const audio = new Audio(`out/${name}/${draft?'draft/'+style+'/':pixel ? 'pixel/' : ''}${name}.mix.wav`);
   const seek = document.getElementById('seek'), time = document.getElementById('time'), play = document.getElementById('play');
   seek.max = window.meta.duration; let playing = false, t0 = 0, base = 0;
   const show = t => { window.renderFrame(t); seek.value = t; time.textContent = t.toFixed(2); };

@@ -5,14 +5,14 @@
 //   3) каждый кусок → ffmpeg (H.264), затем склейка кусков без перекодирования
 //   4) звуки CC0 (Openverse/Freesound) + голос → сведение, нормализация −15 LUFS → mux в mp4
 //
-//   node render.js engine-test --preview             → ПРЕВЬЮ на согласование: озвучка + кадры (storyboard.jpg)
+//   node render.js wifi-pirate --preview             → ПРЕВЬЮ на согласование: озвучка + кадры (storyboard.jpg)
 //                                                      + список звуков (sounds.md) + черновой звук (preview.mp3), без видео
-//   node render.js engine-test                       → финал: out/engine-test/engine-test.mp4
-//   node render.js engine-test --stills 1.2,6.5      → отдельные кадры (png)
-//   node render.js engine-test --sheet               → контактный лист по meta.markers / меткам сценария
-//   node render.js engine-test --workers 6           → число параллельных браузеров (по умолчанию = ядра, макс 6)
-//   node render.js engine-test --range 3,6           → только отрезок (быстрая проверка)
-//   node render.js engine-test --audio-only          → пересобрать только звук и mux
+//   node render.js wifi-pirate                       → финал: out/wifi-pirate/wifi-pirate.mp4
+//   node render.js wifi-pirate --stills 1.2,6.5      → отдельные кадры (png)
+//   node render.js wifi-pirate --sheet               → контактный лист по meta.markers / меткам сценария
+//   node render.js wifi-pirate --workers 6           → число параллельных браузеров (по умолчанию = ядра, макс 6)
+//   node render.js wifi-pirate --range 3,6           → только отрезок (быстрая проверка)
+//   node render.js wifi-pirate --audio-only          → пересобрать только звук и mux
 //   флаги: --no-tts (без озвучки), --no-audio, --mblur 4 (размытие движения: N подкадров на кадр; или meta.mblur в сцене)
 //
 // Нужно: Node 18+, `npm i` (puppeteer), ffmpeg в PATH, Python 3 + numpy + edge-tts (pip install -r requirements.txt).
@@ -34,19 +34,34 @@ const args = process.argv.slice(2);
 const sceneName = args[0] && !args[0].startsWith('--') ? args[0] : 'engine-test';
 const flag = n => args.includes('--' + n);
 const val = n => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : null; };
-const outDir = path.join(ROOT, 'out', sceneName);
-fs.mkdirSync(outDir, { recursive: true });
 const scene = await import(pathToFileURL(path.join(ROOT, 'scenes', sceneName + '.js')).href);
+const sceneStyle = scene.meta.style ?? 'classic';
+const style = flag('style') ? val('style') : sceneStyle;
+if (!['classic', 'pixel', 'story','story-3d'].includes(style)) throw new Error('Допустимые стили: classic, pixel, story, story-3d');
+if (style !== sceneStyle) throw new Error(`Сцена ${sceneName} сделана в стиле ${sceneStyle}. Выбери сцену, нарисованную в стиле ${style}.`);
+const pixel = style === 'pixel', draft = flag('draft');
+// For opt-in SDR scenes read the canvas as RGB and convert it once, before H.264.
+// JPEG input otherwise carries its own full-range YUV matrix into the encoder.
+const sdr709 = scene.meta.colorProfile === 'bt709';
+const pngPipe = pixel || sdr709;
+const colorOptions = sdr709 ? [
+  '-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p,setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709',
+  '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+  '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709'
+] : [];
+const sourceDir = path.join(ROOT, 'out', sceneName);
+const outDir = draft ? path.join(sourceDir,'draft',style) : pixel ? path.join(sourceDir, 'pixel') : sourceDir;
+fs.mkdirSync(outDir, { recursive: true });
 const { w: W, h: H, fps } = scene.meta;
 const log = (...a) => console.log('›', ...a);
 const run = (cmd, a, opt = {}) => { const r = spawnSync(cmd, a, { stdio: 'inherit', ...opt }); if (r.status !== 0) throw new Error(`${cmd} ${a.slice(0, 3).join(' ')}… → код ${r.status}`); return r; };
 
 // ───────── 1) озвучка ─────────
 if (scene.script && !flag('no-tts')) {
-  const cfg = path.join(outDir, 'script.json');
+  const cfg = path.join(sourceDir, 'script.json');
   fs.writeFileSync(cfg, JSON.stringify({ script: scene.script, voice: scene.meta.voice ?? {}, tail: scene.meta.tail ?? 1.2, lead: scene.meta.lead ?? 0.6, ...(scene.meta.tts || {}) }, null, 1));
   log('озвучка (Edge TTS)…');
-  run(PY, [path.join(ROOT, 'tools', 'tts.py'), cfg, outDir]);
+  run(PY, [path.join(ROOT, 'tools', 'tts.py'), cfg, sourceDir]);
 }
 
 // ───────── статика для player.html ─────────
@@ -58,27 +73,27 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const URL_ = `http://127.0.0.1:${server.address().port}/player.html?scene=${sceneName}&render=1${val('mblur') ? '&mblur=' + (+val('mblur') || 1) : ''}`;
+const URL_ = `http://127.0.0.1:${server.address().port}/player.html?scene=${sceneName}&render=1&style=${style}${val('mblur') ? '&mblur=' + (+val('mblur') || 1) : ''}`;
 
 async function openPage() {
-  const browser = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'], protocolTimeout: 600000 });
+  const browser = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: [...(style==='story-3d' ? ['--enable-gpu',...(process.platform==='win32'?['--use-angle=d3d11']:[])] : ['--no-sandbox']), '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'], protocolTimeout: 600000 });
   const page = await browser.newPage();
   await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
   page.on('pageerror', e => { console.error('PAGE ERROR:', e.message); process.exitCode = 1; });
   page.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) console.error('console.error:', m.text()); });
-  await page.goto(URL_);
+  await page.goto(URL_ + (draft?'&draft=1':''));
   await page.waitForFunction('window.ready === true', { timeout: 120000 });
   const grab = (t, type = 'image/jpeg', q = 0.95) => page.evaluate(([t, type, q]) => { window.renderFrame(t); return document.getElementById('c').toDataURL(type, q).split(',')[1]; }, [t, type, q]).then(b => Buffer.from(b, 'base64'));
   return { browser, page, grab };
 }
 
-const workersN = Math.max(1, +(val('workers') || Math.min(6, os.cpus().length)));
+const workersN = Math.max(1, +(val('workers') || Math.min(style==="story-3d"?2:6, os.cpus().length)));
 try {
   const main = await openPage();
   const meta = await main.page.evaluate(() => window.meta);
   const duration = meta.duration;
   const sfxEvents = await main.page.evaluate(() => window.sfxEvents || null);
-  log(`сцена ${sceneName}: ${W}×${H}, ${fps} fps, ${duration.toFixed(2)} с`);
+  log(`сцена ${sceneName}: ${meta.w}×${meta.h}, ${fps} fps, ${duration.toFixed(2)} с`);
 
   if (val('stills')) {
     for (const t of val('stills').split(',').map(Number)) {
@@ -128,7 +143,7 @@ try {
     fs.writeFileSync(path.join(outDir, 'sounds.md'), md + '\n');
     log('звуки', path.join(outDir, 'sounds.md'));
     if (!flag('no-audio')) {
-      const ev2 = path.join(outDir, 'mix.json'), voice = path.join(outDir, 'voice.wav');
+      const ev2 = path.join(outDir, 'mix.json'), voice = path.join(sourceDir, 'voice.wav');
       fs.writeFileSync(ev2, JSON.stringify({ duration, offset: 0, voice: fs.existsSync(voice) ? voice : null, events: sfxEvents || [], lufs: scene.meta.lufs ?? -15, library: path.join(ROOT, 'sfx', 'library.json'), sfxDir: path.join(ROOT, 'sfx') }, null, 1));
       spawnSync(PY, [path.join(ROOT, 'tools', 'sfx.py'), ev2], { stdio: 'inherit' });
       const wav = path.join(outDir, 'preview.wav');
@@ -154,13 +169,13 @@ try {
         const i0 = k * per, i1 = Math.min(n, i0 + per);
         if (i0 >= i1) return null;
         const file = path.join(chunkDir, `c${String(k).padStart(2, '0')}.mp4`);
-        const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
+        const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', pngPipe ? 'png' : 'mjpeg', '-i', '-', ...colorOptions,
           '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', '-r', String(fps), '-video_track_timescale', String(fps * 512), file], { stdio: ['pipe', 'inherit', 'inherit'] });
         const closed = new Promise(r => ff.on('close', r));
         const wk = await openPage();
         try {
           for (let i = i0; i < i1; i++) {
-            const buf = await wk.grab(a + i / fps);
+            const buf = await wk.grab(a + i / fps, pngPipe ? 'image/png' : 'image/jpeg');
             if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
             done[k]++; if (i % 5 === 0) progress();
           }
@@ -180,7 +195,7 @@ try {
     // ───────── 4) звук ─────────
     let muxed = false;
     if (!flag('no-audio')) {
-      const voice = path.join(outDir, 'voice.wav');
+      const voice = path.join(sourceDir, 'voice.wav');
       const ev = path.join(outDir, 'mix.json');
       fs.writeFileSync(ev, JSON.stringify({ duration: b - a, offset: a, voice: fs.existsSync(voice) && !flag('no-tts') ? voice : null, events: sfxEvents || [], lufs: scene.meta.lufs ?? -15, library: path.join(ROOT, 'sfx', 'library.json'), sfxDir: path.join(ROOT, 'sfx') }, null, 1));
       log('звуки CC0 (Openverse / Freesound)…');

@@ -3,3 +3,16 @@ out/
 __pycache__/
 *.pyc
 .env
+
+# Local production assets
+/out-_videos/
+/audio/
+/logs/
+*.log
+*.mp4
+*.mov
+*.webm
+*.mkv
+.env.*
+*.pem
+*.key
